@@ -96,7 +96,7 @@ docker compose -f docker-compose-dev.yml up -d --build
 docker compose -f docker-compose-dev.yml exec calendar npm run code
 ```
 
-- **Premier démarrage sous Windows** : Docker Desktop demande dans une fenêtre s'il peut partager le dossier du dépôt. Tant qu'on n'a pas répondu « Yes », `up` semble bloqué, sans message.
+- **Premier démarrage sous Windows** : Docker Desktop demande dans une fenêtre s'il peut partager le dossier du dépôt. Tant qu'on n'a pas répondu « Yes », `up` semble bloqué, sans message. S'il reste bloqué après la réponse, redémarrer Docker Desktop (`docker desktop restart`) : les conteneurs du site principal repartent seuls, avec leurs bases.
 - **Ordre de démarrage** : le `mongo` du site principal d'abord. Sinon, le réseau n'existe pas et Compose refuse de démarrer.
 - **Nom du réseau** : il vient du dossier `decouverto-website`. Si le dossier porte un autre nom, l'adapter (`docker network ls`).
 - **Adresse de MongoDB** : `mongo` dans Docker, `localhost` sinon. Reprendre `libs/is-docker.js` du site principal dans `lib/is-docker.js`. Hors Docker, le calendrier atteint la même base par le port 27017, que le site principal publie déjà.
@@ -226,7 +226,7 @@ Les e-mails d'inscription et de désinscription partent toujours **après** la r
 - [x] `Dockerfile`, `docker-compose-dev.yml`, `.dockerignore` et `lib/is-docker.js` ; utiliser l'hôte `mongo` dans Docker dès cette phase, dans `app.js` et `lib/connections.js` (§3.1).
 - [x] `scripts/build.mjs`, scripts npm, dépendances, retrait de Gulp (§4).
 - [x] Retirer `event/build.js` de git.
-- **Fin** : `npm ci` et `npm run build` passent sous Node 26 depuis un clone neuf, et `npm run serve` recharge la page. Dans Docker, le conteneur démarre et atteint le `mongo` du site principal ; les deux sites tournent en même temps. Vérifié sur une copie du dépôt, à côté du conteneur du site principal (le site lui-même n'y était pas lancé). **Reste à vérifier** : le démarrage dans le vrai dossier, et les deux sites lancés en même temps.
+- **Fin** : `npm ci` et `npm run build` passent sous Node 26 depuis un clone neuf, et `npm run serve` recharge la page. Dans Docker, le conteneur démarre et atteint le `mongo` du site principal ; les deux sites tournent en même temps. Vérifié le 2026-12-27 dans le vrai dossier, avec les deux sites lancés en même temps.
 
 ### Phase 3 : menu commun
 - [x] `views/includes/nav.ejs` et `shared/nav.js` (§2.3).

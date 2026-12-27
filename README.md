@@ -32,7 +32,7 @@ docker compose -f docker-compose-dev.yml exec calendar npm run code
 
 The site is on http://localhost:3002, and reloads on each change.
 
-- The first time, Docker Desktop for Windows asks to share this folder: `up` waits for your answer without a message.
+- The first time, Docker Desktop for Windows asks to share this folder: `up` waits for your answer without a message. If it still hangs after that, restart Docker Desktop (`docker desktop restart`).
 - With the real password in `email-password.json`, the e-mails are really sent.
 - After a change of dependencies: `docker compose -f docker-compose-dev.yml up -d --build -V`
 - `docker compose down` in decouverto-website loses the databases of the two sites: use `stop`.
