@@ -6,7 +6,7 @@
 ## 1. Objectifs
 
 1. **Navigation** : faire pointer « Documents » vers la nouvelle page `https://decouverto.fr/documents/` et retirer le lien « Bénévoles ».
-2. **Node.js** : passer à Node 26 LTS.
+2. **Node.js** : passer à Node 26 LTS (**v26.15.1**).
 3. **Front-end** : remplacer Gulp 3 et browserify par esbuild et Lightning CSS.
 4. **MongoDB** : passer de Mongoose 5.6 à Mongoose 9, et remplacer `connect-mongodb-session` par `connect-mongo`.
 
@@ -42,13 +42,16 @@ Le menu est écrit deux fois, et les deux versions ont divergé : le menu mobile
 - « Calendrier » pointe vers `/` au lieu de `#`, pour fonctionner aussi depuis la page d'un événement.
 - Déplacer le code du menu mobile de [public/javascripts/index/index.js](public/javascripts/index/index.js) vers `public/javascripts/shared/nav.js`, chargé avec `require` par les bundles `index` et `event`.
 
-## 3. Node.js 26 LTS
+## 3. Node.js 26 LTS (v26.15.1)
 
-- Ajouter `.nvmrc` (`26`) et `"engines": { "node": ">=26" }` dans [package.json](package.json).
+- Ajouter `.nvmrc` (`26.15.1`) et `"engines": { "node": ">=26" }` dans [package.json](package.json).
 - Retirer le script `preinstall` (`npm-force-resolutions`) et le bloc `resolutions` : ils ne servent qu'à faire tourner Gulp 3 sur un Node récent.
 - Régénérer `package-lock.json` avec le npm de Node 26.
 - Retirer les dépendances qu'aucun fichier n'utilise : `moment`, `semver`, `utils-indexof`.
-- **Serveur** : [decouverto-calendar.service](decouverto-calendar.service) lance `/usr/bin/node`, le Node de la machine. Tout autre service qui l'utilise changera donc de version en même temps, par exemple la boutique (port 8002 dans le Caddyfile du site principal). À vérifier avant la mise à jour (§8).
+- **Serveur** : Node v26.15.1 est installé avec nvm. [decouverto-calendar.service](decouverto-calendar.service) l'appelle par son chemin complet (`/home/cjung/.nvm/versions/node/v26.15.1/bin/node`), comme le site principal. Le `/usr/bin/node` de la machine n'est donc pas à modifier.
+- **Changement de version** : le numéro est écrit dans ce chemin. Avant de supprimer v26.15.1 avec nvm, modifier les fichiers `.service` des deux sites.
+- **Dossier de déploiement** : `/repos/decouverto-calendar`. L'ancien dossier `/www-calendar` n'existe plus. Caddy sert directement les styles et les scripts depuis `/repos/decouverto-calendar/public` : le Caddyfile du dépôt `decouverto-website` a été corrigé le 2026-12-27 (commit `c4841ee`).
+- **Ne pas installer ce service avant la phase 4** : Mongoose 5.6 et l'ancien gestionnaire de sessions n'ont pas été testés sous Node 26.
 
 ### 3.1 Docker pour le développement
 
@@ -173,7 +176,7 @@ Essai fait le 2026-12-27 sur une copie, avec Node 24 : les trois bundles et les 
 
 - **On garde Mongoose**, alors que le site principal utilise le pilote seul : ici, les schémas et `populate` servent dans presque toutes les routes.
 - **`mongodb` doit suivre la version demandée par Mongoose** (`~7.9`). `connect-mongo` accepte toute version à partir de la 5 : sans cette ligne, npm pourrait installer la 8.0 à côté de la 7.9. Contrôle : `npm ls mongodb` n'affiche qu'une version.
-- **Version du serveur** : le pilote 7.9 exige MongoDB **4.4 ou plus** (constante `MIN_SUPPORTED_SERVER_VERSION` du paquet). On ne change pas le serveur, mais il faut vérifier sa version en production.
+- **Version du serveur** : MongoDB **4.4.4** en production. Le pilote 7.9 exige la 4.4 ou plus (constante `MIN_SUPPORTED_SERVER_VERSION` du paquet) : elle convient, et on ne la change pas. Une version plus récente du pilote peut abandonner la 4.4 : vérifier cette constante avant toute mise à jour majeure de Mongoose.
 
 ### 5.2 Deux bases, une seule connexion
 
@@ -250,12 +253,15 @@ Utiliser un faux serveur SMTP : `lib/emails.js` écrit aux vrais inscrits d'une 
 - [ ] Aucune erreur dans la console du navigateur.
 
 ### Phase 6 : mise en production
-- [ ] Relever les versions en place : `/usr/bin/node -v` et `mongod --version` (4.4 ou plus).
+- [ ] Vérifier la version de Node : `/home/cjung/.nvm/versions/node/v26.15.1/bin/node -v`.
 - [ ] Sauvegarder les deux bases avec `mongodump`, ainsi que `public/images/`.
-- [ ] Arrêter le calendrier, puis mettre Node à jour si besoin, en vérifiant les autres services de la machine.
+- [ ] Arrêter le calendrier, et garder une copie du fichier `.service` installé.
+- [ ] `nvm use 26.15.1`, pour que `npm` utilise la même version que le service.
 - [ ] `git pull`, `npm ci`, `npm run build`. `git pull` supprime `event/build.js` : sans le build, l'inscription ne marche plus sur la page d'un événement.
+- [ ] Installer le nouveau fichier `.service`, puis `systemctl daemon-reload`.
+- [ ] Vérifier que le Caddyfile du serveur est identique à celui de `decouverto-website` (§3).
 - [ ] Redémarrer le calendrier et Caddy, puis refaire les tests publics et une connexion à l'admin.
-- **Retour arrière** : revenir au commit précédent et à l'ancienne version de Node, puis réinstaller et reconstruire. Conserver l'ancien `node_modules` et les fichiers compilés jusqu'à la fin des tests. Les bases ne changent pas de structure.
+- **Retour arrière** : revenir au commit précédent et à l'ancien fichier `.service`, donc à l'ancien Node, puis réinstaller et reconstruire. Conserver l'ancien `node_modules` et les fichiers compilés jusqu'à la fin des tests. Les bases ne changent pas de structure.
 
 ## 7. Hors périmètre
 
@@ -263,10 +269,9 @@ Utiliser un faux serveur SMTP : `lib/emails.js` écrit aux vrais inscrits d'une 
 - Version du serveur MongoDB.
 - Limite de places : l'accueil compte les participants initiaux (`initial_number_participants`), mais ni la page d'un événement ni l'API ne le font. Un événement « complet » accepte donc encore des inscriptions. À corriger séparément.
 
-## 8. Questions ouvertes
+## 8. Question ouverte
 
 1. **« Bénévoles »** : où le lien est-il encore visible ? S'il s'agissait du site principal, c'est déjà fait.
-2. **Serveur** : quelles versions de Node et de MongoDB sont en place, et quels autres services utilisent `/usr/bin/node` ?
 
 ## 9. Fichiers concernés
 
@@ -278,7 +283,9 @@ Utiliser un faux serveur SMTP : `lib/emails.js` écrit aux vrais inscrits d'une 
 | `public/javascripts/{index,event}/index.js` | chargent `shared/nav.js` |
 | `scripts/build.mjs` | nouveau |
 | [gulpfile.js](gulpfile.js), `public/javascripts/event/build.js` | retirés de git |
-| `.nvmrc` | nouveau |
+| `Caddyfile` (dépôt `decouverto-website`) | `root` du calendrier : `/repos/decouverto-calendar/public` : déjà modifié |
+| `.nvmrc` | nouveau (`26.15.1`) |
+| [decouverto-calendar.service](decouverto-calendar.service) | Node v26.15.1 (nvm) et dossier `/repos/decouverto-calendar` : déjà modifié |
 | `Dockerfile`, `docker-compose-dev.yml`, `.dockerignore` | nouveaux : environnement de développement (§3.1) |
 | `lib/is-docker.js` | nouveau, repris du site principal |
 | `scripts/dev-data.js` | nouveau : rend anonymes les données de test (§3.2) |
