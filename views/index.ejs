@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
     <title>Découverto | Calendrier</title>
-    <link rel="stylesheet" href="/stylesheets/index-styles.min.css" />
+    <link rel="stylesheet" href="<%= asset('/stylesheets/index-styles.min.css') %>" />
     <link href="/favicon.ico" rel="shortcut icon" type="image/x-icon">
     <meta name="theme-color" content="#dc3133">
     <meta name="msapplication-navbutton-color" content="#dc3133">
@@ -99,6 +99,6 @@
         </div>
     </div>
     <%- include('includes/footer'); %>
-    <script type="text/javascript" src="/javascripts/index/build.js"></script>
+    <script type="text/javascript" src="<%= asset('/javascripts/index/build.js') %>"></script>
 </body>
 </html>

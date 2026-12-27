@@ -14,11 +14,13 @@ var helmet = require('helmet');
 var session = require('express-session');
 var MongoStore = require('connect-mongo').MongoStore;
 var connections = require('./lib/connections.js');
+var assetUrl = require('./lib/asset-url.js');
 
 var app = express();
 
 app.set('views', path.join(__dirname, 'views'));
 app.set('view engine', 'ejs');
+app.locals.asset = assetUrl;
 
 app.use(favicon(path.join(__dirname, 'public', 'favicon.ico')));
 app.use(bodyParser.json());
