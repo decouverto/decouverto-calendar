@@ -6,3 +6,5 @@ public/stylesheets/admin-styles.min.css
 email-password.json
 public/images/**.png
 mongo_backups/**
+tmp/decouverto-calendar.gz
+tmp/decouverto-mongo.gz
