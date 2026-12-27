@@ -1,0 +1,24 @@
+<header class="nav-container">
+    <div class="leave-bar">
+        <h1>Découverto</h1>
+        <button type="button" class="leave-toggle" id="toggle-leave" aria-expanded="false" aria-controls="panel-leave"><span>Se désinscrire<span class="leave-toggle-more"> d'un événement</span></span></button>
+    </div>
+    <div class="leave-panel" id="panel-leave">
+        <div>
+            <form class="leave" id="form-leave" novalidate>
+                <div>
+                    <p class="leave-question">Vous ne pouvez plus venir&nbsp;?</p>
+                    <p>Retrouvez vos inscriptions et annulez celle de votre choix&nbsp;: la place sera libérée.</p>
+                </div>
+                <div>
+                    <label for="email-leave">E-mail utilisé à l'inscription</label>
+                    <p class="leave-error" id="error-leave" role="alert" hidden></p>
+                    <div class="leave-row">
+                        <input type="email" id="email-leave" autocomplete="email" placeholder="nom@exemple.fr" required aria-describedby="error-leave">
+                        <button type="submit">Voir mes inscriptions</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</header>

@@ -170,6 +170,13 @@ nav.nav {
     }
 }
 
+/* Keeps the menu on one row: a second one would cover the red bar */
+@media (min-width: 701px) and (max-width: 811px) {
+    .nav-menu li a {
+        padding: 14px 8px;
+    }
+}
+
 header.nav-container {
     flex-shrink: 0;
     overflow: hidden;
@@ -189,6 +196,202 @@ header.nav-container h1 {
 
 header.nav-container h1 {
     margin: 1rem;
+}
+
+/* "Se désinscrire" button of the red bar, and the form that it unfolds */
+.leave-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+header .leave-bar h1 {
+    margin-right: 0;
+}
+
+.leave-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    margin-right: 1rem;
+    padding: 0 14px;
+    border: 1px solid #fff;
+    border-radius: 0;
+    background: transparent;
+    color: #fff;
+    font-family: inherit;
+    font-size: 1.1rem;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.leave-toggle::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    margin-top: -4px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.leave-toggle:hover,
+.leave-toggle[aria-expanded="true"] {
+    background: #fff;
+    color: #b32224;
+}
+
+.leave-toggle[aria-expanded="true"]::after {
+    margin-top: 4px;
+    transform: rotate(225deg);
+}
+
+/* The red bar unfolds and pushes the page down */
+.leave-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition: grid-template-rows .25s ease, visibility 0s .25s;
+}
+
+.leave-panel.open {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    transition: grid-template-rows .25s ease, visibility 0s;
+}
+
+.leave-panel > div {
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* Same edges as the event cards */
+.leave {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: center;
+    gap: 1.25rem 3rem;
+    max-width: 1200px;
+    min-width: 70%;
+    margin: 0 auto;
+    padding: 1.25rem calc(3rem + 5px) 2rem;
+    line-height: 1.45;
+    text-wrap: pretty;
+}
+
+.leave .leave-question {
+    margin-bottom: .25rem;
+    font-size: 1.6rem;
+    line-height: 1.2;
+}
+
+.leave label {
+    display: block;
+    margin-bottom: .4rem;
+}
+
+.leave-row {
+    display: flex;
+    gap: 10px;
+}
+
+.leave-row input,
+.leave-row button {
+    height: 46px;
+    border: none;
+    border-radius: 0;
+    font-family: inherit;
+    font-size: 1.1rem;
+}
+
+.leave-row input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 12px;
+    background: #fff;
+    color: #000;
+}
+
+.leave-row button {
+    padding: 0 16px;
+    background: #333;
+    color: #fff;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.leave-row button:hover {
+    background: #111;
+}
+
+.leave-toggle:focus-visible,
+.leave-row input:focus-visible,
+.leave-row button:focus-visible {
+    outline: 3px solid #ffeaa7;
+    outline-offset: 2px;
+}
+
+.leave .leave-error {
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    background: #8e1b1d;
+}
+
+@media (max-width: 900px) {
+    .leave {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 520px) {
+    .leave-toggle-more {
+        display: none;
+    }
+
+    /* Left edge of "Découverto", right edge of the button */
+    .leave {
+        padding: .75rem 1rem 1.25rem 26px;
+    }
+
+    .leave-row {
+        flex-direction: column;
+    }
+
+    .leave-row input {
+        flex: none;
+    }
+}
+
+@media (max-width: 380px) {
+    .leave-toggle {
+        gap: 8px;
+        margin-right: 10px;
+        padding: 0 10px;
+        font-size: 1rem;
+    }
+
+    .leave {
+        padding-right: 10px;
+    }
+}
+
+@media (max-width: 350px) {
+    .leave-bar {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .leave-toggle {
+        margin: 0 0 1rem 26px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .leave-panel,
+    .leave-panel.open {
+        transition: none;
+    }
 }
 
 section,
@@ -448,19 +651,6 @@ a {
     outline: none;
 }
 
-.email-leave  {
-    background-color: inherit;
-    border-style: solid;
-    border-top: none;
-    border-left: none;
-    border-right: none;
-    font-size: inherit;
-    border-color: #dc3133;
-    max-width: 75%;
-    margin-left: 5px;
-    outline: none;
-}
-
 .success-box {
     background-color: #b1e6c8;
     border-width: 5px;
@@ -497,12 +687,6 @@ a {
     h2 {
         font-size: 3rem;
         font-weight: bold;
-    }
-}
-
-@media (max-width: 450px) {
-    .email-leave {
-        margin: 10px;
     }
 }
 

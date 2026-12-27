@@ -23,11 +23,8 @@
 </head>
 <body>
     <%- include('includes/nav'); %>
-    <header class="nav-container">
-        <h1>Découverto</h1>
-    </header>
+    <%- include('includes/header'); %>
     <section class="content">
-        <p>Se désinscrire d'un événement: <input type="email" id="email-leave" placeholder="Email" class="email-leave"> <a class="btn-leave" id="btn-leave">Se désinscrire</a></p>
         <h2>Événements à venir</h2>
         <%if (events.length == 0) { %>
             <p>Aucun événements disponible.</p>

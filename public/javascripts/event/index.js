@@ -1,4 +1,5 @@
 require('../shared/nav.js');
+require('../shared/leave.js');
 
 function postAjax(url, data, success, error) {
     var params = Object.keys(data).map(function(k){ return encodeURIComponent(k) + '=' + encodeURIComponent(data[k]) }).join('&');
