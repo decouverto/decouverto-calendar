@@ -9,3 +9,4 @@ public/images/**.png
 mongo_backups/**
 tmp/decouverto-calendar.gz
 tmp/decouverto-mongo.gz
+tmp/**
