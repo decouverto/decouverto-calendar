@@ -1,10 +1,11 @@
 var express = require('express');
 var router = express.Router();
 var auth = require('../policies/auth.js');
-var each = require('async-each');
 var path = require('path');
 var fs = require('fs');
 
+var asyncRoute = require('../lib/async-route.js');
+var findById = require('../lib/find-by-id.js');
 var connections = require('../lib/connections.js');
 var Events = connections.Events;
 var Emails = connections.Emails;
@@ -23,21 +24,10 @@ function generateRandomString(length) {
     return randomString;
 }
 
-function removeImage(filename, cb) {
-    if (filename == '' || typeof filename === 'undefined') {
-        return cb(null);
-    }
-    var filePath = path.resolve(__dirname, '../public/images/', filename);
-    fs.access(filePath, fs.constants.F_OK, function (err) {
-        if (!err) {
-            fs.unlink(filePath, function (err) {
-                if (err) return cb(err);
-                cb(null);
-            });
-        } else {
-            cb(null);
-        }
-    });
+async function removeImage(filename) {
+    if (filename == '' || typeof filename === 'undefined') return;
+    // force: the file may already be gone
+    await fs.promises.rm(path.resolve(__dirname, '../public/images/', filename), { force: true });
 }
 
 var multer = require('multer');
@@ -52,22 +42,16 @@ var upload = multer({
     })
 });
 
-router.get('/events/', auth, function(req, res, next) {
-    Events.find(function(err, events) {
-        if (err) return next(err);
-        res.json(events);
-    });
-});
+router.get('/events/', auth, asyncRoute(async function(req, res) {
+    res.json(await Events.find());
+}));
 
-router.get('/events/types', auth, function(req, res, next) {
-    Events.distinct('type', function(err, events) {
-        if (err) return next(err);
-        res.json(events);
-    });
-})
+router.get('/events/types', auth, asyncRoute(async function(req, res) {
+    res.json(await Events.distinct('type'));
+}));
 
 
-router.post('/events/', auth, upload.single('file'), function(req, res, next) {
+router.post('/events/', auth, upload.single('file'), asyncRoute(async function(req, res) {
     var event = new Events();
     if (req.file === undefined) {
         event.filename = '';
@@ -102,132 +86,89 @@ router.post('/events/', auth, upload.single('file'), function(req, res, next) {
     event.walk_id = req.body.walk_id;
     event.initial_number_participants = req.body.initial_number_participants || 0;
 
-    event.save(function(err) {
-        if (err) return next(err);
-        res.json(event);
-    });
-});
+    await event.save();
+    res.json(event);
+}));
 
-router.get('/events/:id', auth, function(req, res, next) {
-    Events.findById(req.params.id, function(err, event) {
-        if (err) next(err);
-        res.json(event);
-    });
-});
-router.get('/events/:id/emails', auth, function(req, res, next) {
-    Events.findById(req.params.id).populate('emails', { name: 1, email: 1, firstname: 1 }).exec(function(err, event) {
-        if (err) next(err);
-        res.json(event);
-    });
-});
+router.get('/events/:id', auth, asyncRoute(async function(req, res) {
+    res.json(await findById(Events, req.params.id));
+}));
+router.get('/events/:id/emails', auth, asyncRoute(async function(req, res) {
+    var event = await findById(Events, req.params.id);
+    await event.populate('emails', { name: 1, email: 1, firstname: 1 });
+    res.json(event);
+}));
 
-router.put('/events/:id/image', auth, upload.single('file'), function(req, res, next) {
+router.put('/events/:id/image', auth, upload.single('file'), asyncRoute(async function(req, res) {
     if (req.file === undefined) {
-        err = new Error('You must upload a file.');
+        var err = new Error('You must upload a file.');
         err.status = 400;
-        return next(err);
+        throw err;
     }
-    Events.findById(req.params.id, function(err, event) {
-        if (err) return next(err);
+    var event = await findById(Events, req.params.id);
+    await removeImage(event.filename);
+    event.filename = req.file.filename;
+    await event.save();
+    res.json(event);
+}));
 
-        removeImage(event.filename, function(err) {
-            if (err) return next(err);
-            event.filename = req.file.filename;
+router.delete('/events/:id/image', auth, asyncRoute(async function(req, res) {
+    var event = await findById(Events, req.params.id);
+    await removeImage(event.filename);
+    event.filename = '';
+    await event.save();
+    res.json(event);
+}));
 
-            event.save(function(err) {
-                if (err) return next(err);
-                res.json(event);
-            });
-        });
-
-    });
-});
-
-router.delete('/events/:id/image', auth, function(req, res, next) {
-    Events.findById(req.params.id, function(err, event) {
-        if (err) return next(err);
-        
-        removeImage(event.filename, function(err) {
-            if (err) return next(err);
-            event.filename = '';
-
-            event.save(function(err) {
-                if (err) return next(err);
-                res.json(event);
-            });
-        });
-        
-    });
-});
-
-router.put('/events/:id', auth, function(req, res, next) {
-    Events.findById(req.params.id, function(err, event) {
-        if (err) return next(err);
-        event.title = req.body.title;
-        event.type = req.body.type;
-        event.start = req.body.start;
-        event.description = req.body.description;
+router.put('/events/:id', auth, asyncRoute(async function(req, res) {
+    var event = await findById(Events, req.params.id);
+    event.title = req.body.title;
+    event.type = req.body.type;
+    event.start = req.body.start;
+    event.description = req.body.description;
 
 
-        event.can_subscribe = req.body.can_subscribe;
-        if (req.body.can_subscribe) {
-            event.number_limit = req.body.number_limit;
-        }
-        event.is_defined_end = req.body.is_defined_end;
-        if (req.body.is_defined_end) {
-            event.end = req.body.end;
-        }
+    event.can_subscribe = req.body.can_subscribe;
+    if (req.body.can_subscribe) {
+        event.number_limit = req.body.number_limit;
+    }
+    event.is_defined_end = req.body.is_defined_end;
+    if (req.body.is_defined_end) {
+        event.end = req.body.end;
+    }
 
-        event.is_located = req.body.is_located;
-        if (req.body.is_located) {
-            event.location = {
-                lat: req.body.lat,
-                long: req.body.long,
-                name: req.body.location_name
-            };
-        }
+    event.is_located = req.body.is_located;
+    if (req.body.is_located) {
+        event.location = {
+            lat: req.body.lat,
+            long: req.body.long,
+            name: req.body.location_name
+        };
+    }
 
-        event.walk_id = req.body.walk_id;
-        event.initial_number_participants = req.body.initial_number_participants || 0;
+    event.walk_id = req.body.walk_id;
+    event.initial_number_participants = req.body.initial_number_participants || 0;
 
-        event.save(function(err) {
-            if (err) return next(err);
-            res.json(event);
-        });
-    });
-})
+    await event.save();
+    res.json(event);
+}));
 
-router.delete('/events/:id', auth, function(req, res, next) {
-    Events.findById(req.params.id, function(err, event) {
-        if (err) next(err);
-        each(event.emails, function(email, callback) {
-            Emails.deleteOne({ _id: email }, callback);
-        }, function(err) {
-            if (err) next(err);
-            removeImage(event.filename, function(err) {
-                if (err) return next(err);
-                Events.deleteOne({ _id: req.params.id }, function(err, event) {
-                    if (err) return next(err);
-                    res.json({ message: 'Successfully deleted' });
-                });
-            });
-        });
-    });
-});
+router.delete('/events/:id', auth, asyncRoute(async function(req, res) {
+    var event = await findById(Events, req.params.id);
+    await Emails.deleteMany({ _id: { $in: event.emails } });
+    await removeImage(event.filename);
+    await Events.deleteOne({ _id: event._id });
+    res.json({ message: 'Successfully deleted' });
+}));
 
 
-router.get('/emails/', auth, function(req, res, next) {
-    Emails.find(function(err, events) {
-        if (err) {
-            next(err);
-        }
-        res.json(events);
-    });
-});
+router.get('/emails/', auth, asyncRoute(async function(req, res) {
+    res.json(await Emails.find());
+}));
 
 
 
-router.post('/emails/', function(req, res, next) {
+router.post('/emails/', asyncRoute(async function(req, res) {
     var email = new Emails();
 
     email.name = req.body.name;
@@ -235,29 +176,21 @@ router.post('/emails/', function(req, res, next) {
     email.firstname = req.body.firstname;
     email.event = req.body.event;
 
-    Events.findById(req.body.event).populate('emails', { _id: 0, email: 1 }).exec(function(err, event) { // Vérifier ici que le couple event - email soit unique
-        if (err) return next(err);
-        if (Array.from(event.emails, x => x.email).includes(email.email) || event.emails.length == event.number_limit) {
-            err = new Error('Cannot subscribe');
-            err.status = 403;
-            next(err);
-        } else {
-            //event.initial_number_participants = event.initial_number_participants - 1; // if necessary
-            event.emails.push(email);
+    var event = await findById(Events, req.body.event);
+    await event.populate('emails', { email: 1 }); // Vérifier ici que le couple event - email soit unique
+    if (Array.from(event.emails, x => x.email).includes(email.email) || event.emails.length == event.number_limit) {
+        var err = new Error('Cannot subscribe');
+        err.status = 403;
+        throw err;
+    }
 
-            event.save(function(err) {
-                if (err) return next(err);
-                email.save(function(err) {
-                    if (err) return next(err);
-                    res.json(email);
-                    emailService.subscribe(email, event)
-                });
-            });
-        }
-
-    });
-
-});
+    //event.initial_number_participants = event.initial_number_participants - 1; // if necessary
+    await email.save();
+    event.emails.push(email);
+    await event.save();
+    res.json(email);
+    emailService.subscribe(email, event);
+}));
 
 router.post('/emails/custom', auth, function(req, res, next) {
     emailService.sendCustomMail(req.body, function(err) {
@@ -266,40 +199,22 @@ router.post('/emails/custom', auth, function(req, res, next) {
     })
 });
 
-router.get('/emails/:email', auth, function(req, res, next) {
-    Emails.find({ email: req.params.email }).populate('event', { _id: 1, title: 1 }).exec(function(err, email) {
-        if (err) return next(err);
-        res.json(email);
-    });
-});
+router.get('/emails/:email', auth, asyncRoute(async function(req, res) {
+    res.json(await Emails.find({ email: req.params.email }).populate('event', { _id: 1, title: 1 }));
+}));
 
-var arrayRemove = function(arr, value) {
-    return arr.filter(function(ele) {
-        return ele != value;
-    });
-};
-
-router.delete('/emails/:id', auth, function(req, res, next) {
+router.delete('/emails/:id', auth, asyncRoute(async function(req, res) {
     /* Check if email still exists */
-    Emails.findById(req.params.id, function(err, email) {
-        if (err) return next(err);
+    var email = await findById(Emails, req.params.id);
 
-        /* Look for event */
-        Events.findById(email.event, function(err, event) {
-            if (err) return next(err);
-            /* Unlike event */
-            event.emails = arrayRemove(event.emails, req.params.id);
-            event.save(function(err) {
-                if (err) return next(err);
+    /* Unlike event */
+    var event = await findById(Events, email.event);
+    event.emails.pull(email._id);
+    await event.save();
 
-                /* Remove email */
-                Emails.deleteOne({ _id: req.params.id }, function(err) {
-                    if (err) return next(err);
-                    res.json({ message: 'Successfully deleted' });
-                });
-            });
-        });
-    });
-});
+    /* Remove email */
+    await Emails.deleteOne({ _id: email._id });
+    res.json({ message: 'Successfully deleted' });
+}));
 
 module.exports = router;

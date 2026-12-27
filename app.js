@@ -12,7 +12,8 @@ var hash = require('password-hash-and-salt');
 var flash = require('connect-flash');
 var helmet = require('helmet');
 var session = require('express-session');
-var MongoDBStore = require('connect-mongodb-session')(session);
+var MongoStore = require('connect-mongo').MongoStore;
+var connections = require('./lib/connections.js');
 
 var app = express();
 
@@ -45,9 +46,11 @@ app.use(session({
     proxy: false,
     resave: true,
     saveUninitialized: true,
-    store: new MongoDBStore({
-        uri: 'mongodb://localhost:27017/decouverto-calendar',
-        collection: 'sessions'
+    // stringify: false keeps the format of the sessions already in the database
+    store: MongoStore.create({
+        clientPromise: connections.connect(),
+        collectionName: 'sessions',
+        stringify: false
     })
 }));
 app.use(flash());
@@ -60,26 +63,15 @@ app.use(passport.session());
 app.use('/api/', require('./routes/api'));
 app.use('/admin/', require('./routes/admin'));
 
-// user collection 
-var mongoose = require('mongoose');
-mongoose.connect('mongodb://localhost:27017/decouverto', { useNewUrlParser: true });
-var connection = mongoose.connection;
-
 // authentication
 passport.serializeUser(function (model, done) {
     done(null, model.email);
 });
 
 passport.deserializeUser(function (email, done) {
-    connection.db.collection('users', function (err, collection) {
-        collection.findOne({ email: email }, function (err, model) {
-            if (model != null) {
-                delete model.password;
-                return done(err, model);
-            }
-            done(err, false);
-        });
-    });
+    connections.findUserByEmail(email).then(function (model) {
+        done(null, model ? { email: model.email } : false);
+    }, done);
 });
 
 var LocalStrategy = require('passport-local').Strategy;
@@ -87,33 +79,33 @@ var LocalStrategy = require('passport-local').Strategy;
 // define local strategy
 passport.use('local', new LocalStrategy({
     usernameField: 'email',
-    passwordField: 'password',
-    passReqToCallBack: true
+    passwordField: 'password'
 }, function (email, password, done) {
     // search in database
-    connection.db.collection('users', function (err, collection) {
-        collection.findOne({ email: email }, function (err, model) {
-            if (err) { return done(err); }
-            if (!model) {
-                return done(null, false, { message: 'invalid-email' });
+    connections.findUserByEmail(email).then(function (model) {
+        if (!model) {
+            return done(null, false, { message: 'invalid-email' });
+        }
+        // a JSON body can hold something else than text, which the hash function rejects
+        if (typeof password !== 'string') {
+            return done(null, false, { message: 'invalid-password' });
+        }
+        // test password
+        hash(password).verifyAgainst(model.password, function (err, verified) {
+            if (err || !verified) {
+                return done(null, false, {
+                    message: 'invalid-password'
+                });
+            } else {
+                var returnmodel = {
+                    email: model.email
+                };
+                return done(null, returnmodel, {
+                    message: 'Connexion réussi.'
+                });
             }
-            // test password
-            hash(password).verifyAgainst(model.password, function (err, verified) {
-                if (err || !verified) {
-                    return done(null, false, {
-                        message: 'invalid-password'
-                    });
-                } else {
-                    var returnmodel = {
-                        email: model.email
-                    };
-                    return done(null, returnmodel, {
-                        message: 'Connexion réussi.'
-                    });
-                }
-            });
         });
-    });
+    }, done);
 }));
 
 // catch 404 and forward to error handler

@@ -1,6 +1,6 @@
 # Plan : navigation, Node.js 26, esbuild et accès à MongoDB
 
-> Statut : **rien n'est commencé**. Rédigé le 2026-12-27.
+> Statut : **phases 1 à 5 codées et testées le 2026-12-27**. Il reste la mise en production (phase 6).
 > Ce plan reprend pour le calendrier les phases 0a et 0b de `PLAN-DOCUMENTS-LIVRES.md` (dépôt `decouverto-website`), déjà codées là-bas. Les fichiers `scripts/build.mjs`, `libs/db.js` et `app.js` de ce dépôt servent de modèles.
 
 ## 1. Objectifs
@@ -9,7 +9,6 @@
 2. **Node.js** : passer à Node 26 LTS (**v26.15.1**).
 3. **Front-end** : remplacer Gulp 3 et browserify par esbuild et Lightning CSS.
 4. **MongoDB** : passer de Mongoose 5.6 à Mongoose 9, et remplacer `connect-mongodb-session` par `connect-mongo`.
-
 5. **Docker** : créer un environnement de développement, comme sur le site principal, qui utilise la base MongoDB de `decouverto-website`.
 
 Les données, les URL et les fonctions du site ne changent pas.
@@ -20,7 +19,7 @@ Les données, les URL et les fonctions du site ne changent pas.
 
 | Page | Aujourd'hui | À faire |
 |---|---|---|
-| [views/index.ejs:37](views/index.ejs#L37) | `//documents.decouverto.fr/` | `https://decouverto.fr/documents/` |
+| [views/index.ejs](views/index.ejs) | `//documents.decouverto.fr/` | `https://decouverto.fr/documents/` |
 | [views/event.ejs](views/event.ejs) | ni « Chansons » ni « Documents » | ajouter les deux liens, via le menu commun (§2.3) |
 | [views/includes/footer.ejs](views/includes/footer.ejs) | pas de lien | ajouter « Documents » dans « Liens utiles », comme sur le site principal (optionnel) |
 
@@ -51,7 +50,7 @@ Le menu est écrit deux fois, et les deux versions ont divergé : le menu mobile
 - **Serveur** : Node v26.15.1 est installé avec nvm. [decouverto-calendar.service](decouverto-calendar.service) l'appelle par son chemin complet (`/home/cjung/.nvm/versions/node/v26.15.1/bin/node`), comme le site principal. Le `/usr/bin/node` de la machine n'est donc pas à modifier.
 - **Changement de version** : le numéro est écrit dans ce chemin. Avant de supprimer v26.15.1 avec nvm, modifier les fichiers `.service` des deux sites.
 - **Dossier de déploiement** : `/repos/decouverto-calendar`. L'ancien dossier `/www-calendar` n'existe plus. Caddy sert directement les styles et les scripts depuis `/repos/decouverto-calendar/public` : le Caddyfile du dépôt `decouverto-website` a été corrigé le 2026-12-27 (commit `c4841ee`).
-- **Ne pas installer ce service avant la phase 4** : Mongoose 5.6 et l'ancien gestionnaire de sessions n'ont pas été testés sous Node 26.
+- **Installer ce service en même temps que le nouveau code** : l'ancien code (Mongoose 5.6, ancien gestionnaire de sessions) n'a pas été testé sous Node 26.
 
 ### 3.1 Docker pour le développement
 
@@ -97,12 +96,13 @@ docker compose -f docker-compose-dev.yml up -d --build
 docker compose -f docker-compose-dev.yml exec calendar npm run code
 ```
 
+- **Premier démarrage sous Windows** : Docker Desktop demande dans une fenêtre s'il peut partager le dossier du dépôt. Tant qu'on n'a pas répondu « Yes », `up` semble bloqué, sans message.
 - **Ordre de démarrage** : le `mongo` du site principal d'abord. Sinon, le réseau n'existe pas et Compose refuse de démarrer.
 - **Nom du réseau** : il vient du dossier `decouverto-website`. Si le dossier porte un autre nom, l'adapter (`docker network ls`).
 - **Adresse de MongoDB** : `mongo` dans Docker, `localhost` sinon. Reprendre `libs/is-docker.js` du site principal dans `lib/is-docker.js`. Hors Docker, le calendrier atteint la même base par le port 27017, que le site principal publie déjà.
 - **Ports de browser-sync** : 3002 et 3003, car le site principal occupe 3000 et 3001.
 - **Fichiers modifiés sous Windows** : le conteneur ne reçoit pas toujours l'événement. Utiliser `usePolling` dans `scripts/build.mjs`, comme sur le site principal, et `--legacy-watch` pour nodemon.
-- **`.dockerignore`** : `node_modules`, `.git`, `tmp`, `mongo_backups` et `email-password.json`. Ce dernier contient un mot de passe : le conteneur le lit par le montage du dossier, jamais depuis l'image.
+- **`.dockerignore`** : `node_modules`, `.git`, `tmp`, `mongo_backups`, les images des événements et `email-password.json`. Ce dernier contient un mot de passe : le conteneur le lit par le montage du dossier, jamais depuis l'image.
 - **Données partagées** : le `mongo` du site principal n'a pas de volume nommé. Un `docker compose down` lancé dans `decouverto-website` fait donc perdre les bases des deux sites au démarrage suivant. Utiliser `stop`, ou restaurer les dumps.
 - **Après un changement de dépendances** : relancer `up -d --build -V`, pour renouveler aussi le volume `node_modules`.
 
@@ -135,20 +135,14 @@ docker compose -f ../decouverto-website/docker-compose-dev.yml exec mongo mongor
 docker compose -f ../decouverto-website/docker-compose-dev.yml exec mongo mongo decouverto-calendar /tmp/dev-data.js
 ```
 
-La dernière commande lance `scripts/dev-data.js`, à créer. Il remplace les noms et adresses des inscrits, pour qu'aucun e-mail ne parte vers une vraie personne. À lancer après **chaque** restauration, et jamais en production :
-
-```js
-// Une même personne garde la même adresse pour toutes ses inscriptions
-db.emails.distinct('email').forEach((email, i) => {
-    db.emails.updateMany({ email: email }, { $set: {
-        email: 'inscrit' + (i + 1) + '@example.org', name: 'Nom' + (i + 1), firstname: 'Test'
-    } });
-});
-```
+La dernière commande lance [scripts/dev-data.js](scripts/dev-data.js), qui remplace les noms et adresses des inscrits, pour qu'aucun e-mail ne parte vers une vraie personne. À lancer après **chaque** restauration.
+- Une même personne garde la même adresse pour toutes ses inscriptions.
+- Le relancer ne change rien.
+- Il refuse de tourner hors d'un conteneur Docker, donc sur le serveur de production.
 
 ## 4. Build : esbuild et Lightning CSS
 
-Adapter `scripts/build.mjs` du site principal, et supprimer [gulpfile.js](gulpfile.js).
+Adapter `scripts/build.mjs` du site principal, et supprimer `gulpfile.js`.
 
 | Cible | Source | Sortie (inchangée) |
 |---|---|---|
@@ -162,7 +156,7 @@ Adapter `scripts/build.mjs` du site principal, et supprimer [gulpfile.js](gulpfi
 - **Dépendances retirées** : `gulp`, `gulp-*`, `gulplog`, `browserify`, `through`, `vinyl-*`, `rimraf`.
 - **Git** : `public/javascripts/event/build.js` est versionné, contrairement aux deux autres. Le retirer (`git rm --cached`) et l'ignorer.
 
-Essai fait le 2026-12-27 sur une copie, avec Node 24 : les trois bundles et les deux feuilles de style se compilent sans avertissement. Il reste à les tester dans un navigateur, surtout TinyMCE.
+Vérifié le 2026-12-27 avec Node 26.15.1, sous Windows et dans Docker : les fichiers compilés sont les mêmes, et ils ont été testés dans Edge, TinyMCE compris.
 
 ## 5. Accès à MongoDB
 
@@ -199,16 +193,16 @@ Essai fait le 2026-12-27 sur une copie, avec Node 24 : les trois bundles et les 
 
 Mongoose n'accepte plus de callbacks depuis la version 7. Toutes les requêtes de [routes/index.js](routes/index.js), [routes/api.js](routes/api.js), [routes/email.js](routes/email.js) et [app.js](app.js) sont donc à réécrire.
 
-**Piège principal** : Express 4 n'attrape pas les erreurs d'une route `async`, et Node arrête alors le processus. Créer `lib/async-route.js`, qui transmet l'erreur à `next`, et l'utiliser pour chaque route `async`.
+**Piège principal** : Express 4 n'attrape pas les erreurs d'une route `async`, et Node arrête alors le processus. Créer `lib/async-route.js`, qui transmet l'erreur à `next`, et l'utiliser pour chaque route `async`. Créer aussi `lib/find-by-id.js`, qui répond 404 pour un identifiant inconnu ou invalide.
 
 Points à traiter pendant la réécriture :
 
 | Endroit | Problème | Correction |
 |---|---|---|
-| `POST /api/emails` | charge les inscrits sans leur `_id`, puis ajoute un inscrit et enregistre l'événement | charger aussi `_id`, et tester l'inscription, le doublon et la limite |
+| `POST /api/emails` | charge les inscrits sans leur `_id`, puis ajoute un inscrit et enregistre l'événement | charger aussi `_id`, et tester l'inscription, le doublon et la limite. Enregistrer l'inscription **avant** l'événement : sinon, une inscription refusée par la validation laisse son identifiant dans l'événement |
 | `DELETE /api/events/:id` | supprime les inscriptions une par une avec `async-each` | un seul `deleteMany` sur les `_id` de l'événement ; retirer `async-each` |
-| `/ics-file/:id`, `/api/events/:id`, `/email/…` | événement ou inscription introuvable non géré | réponse 404, ou message d'erreur pour la désinscription |
-| `GET /email/:email` | `next` est utilisé sans être déclaré ; plante si l'événement a été supprimé | déclarer `next`, ignorer ces inscriptions |
+| `/ics-file/:id`, `/api/events/:id`, `/email/…` | événement ou inscription introuvable non géré. Dans l'ancien code, une simple visite de `/ics-file/<identifiant inconnu>` **arrête le serveur** | réponse 404, ou message d'erreur pour la désinscription |
+| `GET /email/:email` | `next` est utilisé sans être déclaré ; plante si l'événement a été supprimé | erreurs transmises par `async-route.js` ; ignorer ces inscriptions |
 | `getDay` dans `routes/email.js` | affiche `010` pour octobre | tester `getMonth() + 1 < 10` |
 
 Les e-mails d'inscription et de désinscription partent toujours **après** la réponse. Un échec d'envoi est écrit dans les journaux et ne doit pas arrêter le serveur.
@@ -222,42 +216,45 @@ Les e-mails d'inscription et de désinscription partent toujours **après** la r
 
 ## 6. Étapes
 
-### Phase 1 : lien « Documents » (à déployer tout de suite)
-- [ ] Remplacer l'adresse dans `views/index.ejs` (§2.1). Aucun build n'est nécessaire, un redémarrage suffit.
-- [ ] Vérifier l'absence de « Bénévoles » (§2.2).
+### Phase 1 : lien « Documents »
+- [x] Remplacer l'adresse (§2.1). Elle se trouve maintenant dans le menu commun de la phase 3.
+- [x] Vérifier l'absence de « Bénévoles » (§2.2).
 
 ### Phase 2 : Node 26, Docker et build
-- [ ] Restaurer les deux dumps de `tmp/` et lancer `scripts/dev-data.js` (§3.2), **avant** toute réécriture, pour disposer d'un point de comparaison.
-- [ ] `.nvmrc`, `engines`, retrait de `preinstall` et `resolutions` (§3).
-- [ ] `Dockerfile`, `docker-compose-dev.yml`, `.dockerignore` et `lib/is-docker.js` ; utiliser l'hôte `mongo` dans Docker dès cette phase, dans `app.js` et `lib/connections.js` (§3.1).
-- [ ] `scripts/build.mjs`, scripts npm, dépendances, retrait de Gulp (§4).
-- [ ] Retirer `event/build.js` de git.
-- **Fin** : `npm ci` et `npm run build` passent sous Node 26 depuis un clone neuf, et `npm run serve` recharge la page. Dans Docker, le conteneur démarre et atteint le `mongo` du site principal ; les deux sites tournent en même temps.
+- [x] Restaurer les deux dumps de `tmp/` et lancer `scripts/dev-data.js` (§3.2), **avant** toute réécriture, pour disposer d'un point de comparaison.
+- [x] `.nvmrc`, `engines`, retrait de `preinstall` et `resolutions` (§3).
+- [x] `Dockerfile`, `docker-compose-dev.yml`, `.dockerignore` et `lib/is-docker.js` ; utiliser l'hôte `mongo` dans Docker dès cette phase, dans `app.js` et `lib/connections.js` (§3.1).
+- [x] `scripts/build.mjs`, scripts npm, dépendances, retrait de Gulp (§4).
+- [x] Retirer `event/build.js` de git.
+- **Fin** : `npm ci` et `npm run build` passent sous Node 26 depuis un clone neuf, et `npm run serve` recharge la page. Dans Docker, le conteneur démarre et atteint le `mongo` du site principal ; les deux sites tournent en même temps. Vérifié sur une copie du dépôt, à côté du conteneur du site principal (le site lui-même n'y était pas lancé). **Reste à vérifier** : le démarrage dans le vrai dossier, et les deux sites lancés en même temps.
 
 ### Phase 3 : menu commun
-- [ ] `views/includes/nav.ejs` et `shared/nav.js` (§2.3).
-- [ ] Lien « Documents » dans le pied de page (optionnel).
+- [x] `views/includes/nav.ejs` et `shared/nav.js` (§2.3).
+- [x] Lien « Documents » dans le pied de page (optionnel).
 - **Fin** : menu identique sur l'accueil et sur la page d'un événement, sur ordinateur et sur mobile.
 
 ### Phase 4 : MongoDB
-- [ ] Dépendances, `lib/connections.js`, démarrage, sessions et connexion des comptes (§5.1, §5.2).
-- [ ] `lib/async-route.js` et réécriture des routes (§5.3).
+- [x] Dépendances, `lib/connections.js`, démarrage, sessions et connexion des comptes (§5.1, §5.2).
+- [x] `lib/async-route.js` et réécriture des routes (§5.3).
 - **Fin** : critères du §5.4 respectés, et `npm ls mongodb` n'affiche qu'une version.
 
 ### Phase 5 : recette
 Utiliser un faux serveur SMTP : `lib/emails.js` écrit aux vrais inscrits d'une base copiée.
-- [ ] Public : accueil, page d'un événement, fichier `.ics`, ancien lien `/#/<id>`.
-- [ ] Inscription : réussie, en double (refusée), événement complet (refusée). Désinscription par la page `/email/<adresse>`.
-- [ ] Admin : connexion et déconnexion, mauvais mot de passe, création et modification d'un événement (TinyMCE), ajout et retrait d'une image, partage (texte et bannière), liste des inscrits, e-mail groupé, suppression d'un événement.
-- [ ] Identifiant inconnu ou invalide sur chaque route : le serveur répond et reste en marche.
-- [ ] Aucune erreur dans la console du navigateur.
+
+Faite le 2026-12-27 avec les dumps du §3.2 et un faux serveur SMTP. L'ancienne et la nouvelle version ont été comparées sur 486 réponses : seules diffèrent les corrections voulues (menu, pied de page, dates d'octobre).
+- [x] Public : accueil, page d'un événement, fichier `.ics`, ancien lien `/#/<id>`.
+- [x] Inscription : réussie, en double (refusée), événement complet (refusée). Désinscription par la page `/email/<adresse>`.
+- [x] Admin : connexion et déconnexion, mauvais mot de passe, création et modification d'un événement (TinyMCE), ajout et retrait d'une image, partage (texte et bannière), liste des inscrits, e-mail groupé, suppression d'un événement.
+- [x] Identifiant inconnu ou invalide sur chaque route : le serveur répond et reste en marche.
+- [x] Aucune nouvelle erreur dans la console du navigateur. Trois messages sans effet existaient déjà dans l'admin.
 
 ### Phase 6 : mise en production
 - [ ] Vérifier la version de Node : `/home/cjung/.nvm/versions/node/v26.15.1/bin/node -v`.
 - [ ] Sauvegarder les deux bases avec `mongodump`, ainsi que `public/images/`.
 - [ ] Arrêter le calendrier, et garder une copie du fichier `.service` installé.
 - [ ] `nvm use 26.15.1`, pour que `npm` utilise la même version que le service.
-- [ ] `git pull`, `npm ci`, `npm run build`. `git pull` supprime `event/build.js` : sans le build, l'inscription ne marche plus sur la page d'un événement.
+- [ ] `git status` : le dossier doit être propre, sinon `git pull` peut refuser de continuer.
+- [ ] `git pull`, `npm ci` (sans `--omit=dev`, le build a besoin de ces paquets), `npm run build`. `git pull` supprime `event/build.js` : sans le build, l'inscription ne marche plus sur la page d'un événement.
 - [ ] Installer le nouveau fichier `.service`, puis `systemctl daemon-reload`.
 - [ ] Vérifier que le Caddyfile du serveur est identique à celui de `decouverto-website` (§3).
 - [ ] Redémarrer le calendrier et Caddy, puis refaire les tests publics et une connexion à l'admin.
@@ -267,6 +264,7 @@ Utiliser un faux serveur SMTP : `lib/emails.js` écrit aux vrais inscrits d'une 
 
 - Mises à jour majeures d'`express`, `ejs`, `multer`, `helmet`, `passport`, `nodemailer` et AngularJS.
 - Version du serveur MongoDB.
+- `express-beautify` : sous Node 26, son ancien `clean-css` échoue sans bruit. Le CSS écrit dans les pages n'est donc plus réduit : elles sont un peu plus lourdes, avec le même affichage.
 - Limite de places : l'accueil compte les participants initiaux (`initial_number_participants`), mais ni la page d'un événement ni l'API ne le font. Un événement « complet » accepte donc encore des inscriptions. À corriger séparément.
 
 ## 8. Question ouverte
@@ -282,7 +280,7 @@ Utiliser un faux serveur SMTP : `lib/emails.js` écrit aux vrais inscrits d'une 
 | [views/includes/footer.ejs](views/includes/footer.ejs) | lien « Documents » (optionnel) |
 | `public/javascripts/{index,event}/index.js` | chargent `shared/nav.js` |
 | `scripts/build.mjs` | nouveau |
-| [gulpfile.js](gulpfile.js), `public/javascripts/event/build.js` | retirés de git |
+| `gulpfile.js`, `public/javascripts/event/build.js` | retirés de git |
 | `Caddyfile` (dépôt `decouverto-website`) | `root` du calendrier : `/repos/decouverto-calendar/public` : déjà modifié |
 | `.nvmrc` | nouveau (`26.15.1`) |
 | [decouverto-calendar.service](decouverto-calendar.service) | Node v26.15.1 (nvm) et dossier `/repos/decouverto-calendar` : déjà modifié |
@@ -293,6 +291,7 @@ Utiliser un faux serveur SMTP : `lib/emails.js` écrit aux vrais inscrits d'une 
 | [.gitignore](.gitignore) | `event/build.js` (les dumps de `tmp/` sont déjà ignorés) |
 | [lib/connections.js](lib/connections.js) | connexion unique, lecture des comptes |
 | `lib/async-route.js` | nouveau : erreurs des routes `async` |
+| `lib/find-by-id.js` | nouveau : 404 pour un identifiant inconnu ou invalide |
 | [lib/emails.js](lib/emails.js) | échecs d'envoi écrits dans les journaux |
 | [app.js](app.js), [bin/decouverto-calendar](bin/decouverto-calendar) | sessions, connexion des comptes, démarrage |
 | [routes/index.js](routes/index.js), [routes/api.js](routes/api.js), [routes/email.js](routes/email.js) | `async` / `await` et corrections du §5.3 |

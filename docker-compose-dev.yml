@@ -1,0 +1,30 @@
+#
+# The calendar uses the mongo container of decouverto-website: start it first.
+# With the two repositories side by side:
+# docker compose -f ../decouverto-website/docker-compose-dev.yml up -d mongo
+# docker compose -f docker-compose-dev.yml up -d --build
+#
+# Then, to start the site:
+# docker compose -f docker-compose-dev.yml exec calendar npm run code
+#
+
+services:
+  calendar:
+    build: .
+    tty: true
+    command: sh -c "tail -f /dev/null"
+    ports:
+      - 8001:8001
+      - 3002:3002
+      - 3003:3003
+    volumes:
+      - .:/usr/src/app
+      # Keeps the container's own modules (Linux binaries) instead of the host's
+      - /usr/src/app/node_modules
+    networks:
+      - website
+
+networks:
+  website:
+    name: decouverto-website_default
+    external: true

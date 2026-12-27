@@ -8,16 +8,20 @@
         "url": "git+https://github.com/decouverto/decouverto-website.git"
     },
     "private": true,
+    "browserslist": [
+        "last 2 versions",
+        "not dead"
+    ],
+    "engines": {
+        "node": ">=26"
+    },
     "scripts": {
         "start": "node bin/decouverto-calendar",
-        "code": "nodemon  --ignore public/ --ignore node_modules/ --ignore build/ -e js bin/decouverto-calendar  & gulp serve",
-        "code-client": "node bin/decouverto-calendar & gulp serve",
-        "code-front": "gulp serve",
-        "build": "gulp",
-        "preinstall": "npx npm-force-resolutions"
-    },
-    "resolutions": {
-        "graceful-fs": "^4.2.4"
+        "code": "nodemon --legacy-watch --ignore public/ --ignore node_modules/ --ignore build/ -e js bin/decouverto-calendar & npm run serve",
+        "code-client": "node bin/decouverto-calendar & npm run serve",
+        "code-front": "npm run serve",
+        "build": "node scripts/build.mjs",
+        "serve": "node scripts/build.mjs --watch"
     },
     "author": "Cédric JUNG <cedced19@gmail.com>",
     "license": "MIT",
@@ -28,11 +32,10 @@
     "dependencies": {
         "angular": "1.4.5",
         "angular-route": "1.4.5",
-        "async-each": "^1.0.3",
         "body-parser": "^1.18.2",
         "compression": "^1.7.2",
         "connect-flash": "^0.1.1",
-        "connect-mongodb-session": "^1.4.0",
+        "connect-mongo": "^6.0.0",
         "cookie-parser": "^1.4.3",
         "debug": "^3.1.0",
         "ejs": "^2.5.7",
@@ -42,8 +45,8 @@
         "express-session": "^1.15.6",
         "helmet": "^3.11.0",
         "ics": "^3.4.0",
-        "moment": "^2.22.2",
-        "mongoose": "5.6.0",
+        "mongodb": "~7.9.1",
+        "mongoose": "^9.13.6",
         "morgan": "^1.9.0",
         "multer": "^1.4.1",
         "ng-file-upload": "^12.2.13",
@@ -52,26 +55,14 @@
         "passport": "^0.4.0",
         "passport-local": "^1.0.0",
         "password-hash-and-salt": "^0.1.4",
-        "semver": "^5.5.0",
         "serve-favicon": "^2.4.5",
-        "server-welcome": "0.0.0",
-        "utils-indexof": "^1.0.0"
+        "server-welcome": "0.0.0"
     },
     "devDependencies": {
-        "browser-sync": "^2.24.6",
-        "browserify": "^13.3.0",
-        "gulp": "^3.9.1",
-        "gulp-autoprefixer": "^5.0.0",
-        "gulp-cli": "^2.0.1",
-        "gulp-csso": "^3.0.1",
-        "gulp-htmlmin": "^5.0.1",
-        "gulp-rename": "^1.4.0",
-        "gulp-uglify": "^3.0.1",
-        "gulplog": "^1.0.0",
-        "nodemon": "^1.17.1",
-        "rimraf": "^2.6.2",
-        "through": "^2.3.8",
-        "vinyl-buffer": "^1.0.1",
-        "vinyl-source-stream": "^2.0.0"
+        "browser-sync": "^3.0.4",
+        "browserslist": "^4.30.0",
+        "esbuild": "0.28.2",
+        "lightningcss": "^1.33.0",
+        "nodemon": "^3.1.14"
     }
 }

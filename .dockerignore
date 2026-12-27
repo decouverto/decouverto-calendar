@@ -1,0 +1,6 @@
+node_modules
+.git
+tmp
+mongo_backups
+public/images/*.png
+email-password.json
